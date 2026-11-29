@@ -11,6 +11,11 @@
 
 ## 1. Key Architectural Directives & Chronology
 
+### v157 (Isometric System Reverted — back to v154 exactly)
+- User disliked the isometric system. `public/` restored verbatim to commit `bf53b10` (v154); only the cache-buster changed to `app.js?v=157`.
+- v155 (Diablo/StarCraft locked overview + circuit board paths) and v156 (orthographic camera + ground circles removed) are fully undone. The ground orbit circles are back.
+- Deploy notes: the local Netlify CLI login can't see `pushnot-otia` (it belongs to another team). Deploy through the Netlify MCP `deploy-site` tool with site id `6fbbe4dd-faac-4033-b005-998240e55b7e`. GitHub Pages serves from the **root** of `gh-pages` (not `public/`); copy `public/*` to the root when updating.
+
 ### v156 (True Orthographic Isometric Vector Projection & Removed All Ground Circles)
 - **True Orthographic Isometric Camera (`THREE.OrthographicCamera`)**:
   - Replaced `THREE.PerspectiveCamera` with `THREE.OrthographicCamera` across all modes (`Setup`, `Push`, `World`, `LEO`), exactly matching classic architectural isometric vector art (such as Vecteezy isometric vector illustration).

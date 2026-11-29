@@ -68,15 +68,15 @@ const DEFAULT_DIRECTOR_RIGS = {
   "world_step_4": { angle: 4.80, radius: 108.0, cam: { x: -108.0, y: 54.0, z: 10.0 }, target: { x: 0.0, y: 18.0, z: 0.0 } },
   "world_step_5": { angle: 5.85, radius: 108.0, cam: { x: -45.0, y: 56.0, z: 98.0 },  target: { x: 0.0, y: 18.0, z: 0.0 } },
 
-  // Mode 4: Law Enforcement (8 steps) — Elevated eye-level carousel track framing origin, destination & transit arcs
-  "leo_step_0": { angle: 0.87,  radius: 88.0, cam: { x: 74.0,  y: 55.0, z: 66.0 },  target: { x: 50.0, y: 45.0, z: 50.0 } }, // Suspect on Rule of Thirds
-  "leo_step_1": { angle: 0.00,  radius: 82.0, cam: { x: 0.0,   y: 56.0, z: 82.0 },  target: { x: 0.0,  y: 44.0, z: 8.5 } },  // Central RCMP Green Timbers HQ
-  "leo_step_2": { angle: 2.63,  radius: 96.0, cam: { x: 48.0,  y: 55.0, z: -84.0 }, target: { x: -28.0, y: 44.0, z: -28.0 } }, // Transit: RCMP -> Swiss Proton (origin, dest & arc)
-  "leo_step_3": { angle: -2.08, radius: 96.0, cam: { x: -84.0, y: 55.0, z: -48.0 }, target: { x: -28.0, y: 44.0, z: 28.0 } },  // Transit: RCMP -> App Server (origin, dest & arc)
-  "leo_step_4": { angle: -2.08, radius: 96.0, cam: { x: -84.0, y: 55.0, z: -48.0 }, target: { x: -28.0, y: 44.0, z: 28.0 } },  // Transit: App Server -> RCMP Tokens (origin, dest & arc)
-  "leo_step_5": { angle: 1.06,  radius: 96.0, cam: { x: 84.0,  y: 55.0, z: 48.0 },  target: { x: 28.0,  y: 44.0, z: -28.0 } }, // Transit: RCMP -> Apple/Google HQ (origin, dest & arc)
-  "leo_step_6": { angle: 1.06,  radius: 96.0, cam: { x: 84.0,  y: 55.0, z: 48.0 },  target: { x: 28.0,  y: 44.0, z: -28.0 } }, // Transit: Apple/Google -> RCMP Record (origin, dest & arc)
-  "leo_step_7": { angle: 1.57,  radius: 20.0, cam: { x: 42.0,  y: 48.0, z: 32.0 },  target: { x: 58.0, y: 46.0, z: 58.0 } }  // Suspect unmasked facing camera head-on with front illumination and full scene framing
+  // Mode 4: Law Enforcement (8 steps) — True rock-solid isometric stage view (zero camera spin, zero motion sickness)
+  "leo_step_0": { angle: 0.18, radius: 110.0, cam: { x: 19.6, y: 64.0, z: 108.2 }, target: { x: 0.0, y: 42.0, z: 4.0 } }, // Step 1: Suspect Hacker transmits threat
+  "leo_step_1": { angle: 0.18, radius: 110.0, cam: { x: 19.6, y: 64.0, z: 108.2 }, target: { x: 0.0, y: 42.0, z: 4.0 } }, // Step 2: Central RCMP Green Timbers HQ opens probe
+  "leo_step_2": { angle: 0.18, radius: 110.0, cam: { x: 19.6, y: 64.0, z: 108.2 }, target: { x: 0.0, y: 42.0, z: 4.0 } }, // Step 3: RCMP -> Swiss Proton AG (gavel & laughing video)
+  "leo_step_3": { angle: 0.18, radius: 110.0, cam: { x: 19.6, y: 64.0, z: 108.2 }, target: { x: 0.0, y: 42.0, z: 4.0 } }, // Step 4: RCMP -> App Server (court order served)
+  "leo_step_4": { angle: 0.18, radius: 110.0, cam: { x: 19.6, y: 64.0, z: 108.2 }, target: { x: 0.0, y: 42.0, z: 4.0 } }, // Step 5: App Server -> RCMP (device push tokens returned)
+  "leo_step_5": { angle: 0.18, radius: 110.0, cam: { x: 19.6, y: 64.0, z: 108.2 }, target: { x: 0.0, y: 42.0, z: 4.0 } }, // Step 6: RCMP -> Apple & Google HQ (push token subpoenas)
+  "leo_step_6": { angle: 0.18, radius: 110.0, cam: { x: 19.6, y: 64.0, z: 108.2 }, target: { x: 0.0, y: 42.0, z: 4.0 } }, // Step 7: Apple & Google reveal subscriber ID + house
+  "leo_step_7": { angle: 0.18, radius: 110.0, cam: { x: 19.6, y: 64.0, z: 108.2 }, target: { x: 0.0, y: 42.0, z: 4.0 } }  // Step 8: RCMP raid executed at Suspect residence
 };
 
 const WORLD_APPS = [
@@ -275,7 +275,18 @@ class PushnotOrbit {
     this.loadModels();
     this.initUI();
     this.setScrollMode('glide');
-    this.setMode('setup', false);
+    const urlParams = new URLSearchParams(window.location.search);
+    const startMode = urlParams.get('mode') || 'setup';
+    const startStep = urlParams.get('step');
+    this.setMode(startMode, false);
+    if (startStep !== null) {
+      const stepIdx = parseInt(startStep, 10);
+      const stops = this.getStops(startMode);
+      if (stops && stepIdx >= 0 && stepIdx < stops.length) {
+        this.t = stops[stepIdx];
+        this.targetT = this.t;
+      }
+    }
     this.animate();
   }
 
@@ -758,230 +769,115 @@ class PushnotOrbit {
     return this.createSingleTokenKey(scale);
   }
 
-  /* ---- Industrial CNC Fiber Laser Key Fabrication Rig ---- */
-  createLaserCutterForge() {
+  /* ---- Holographic Quantum Token Key Materialization Rig ---- */
+  createKeyMaterializer() {
     const group = new THREE.Group();
 
-    // 1. Heavy cast industrial CNC bed frame
-    const frameMat = new THREE.MeshStandardMaterial({
-      color: 0x111622, roughness: 0.65, metalness: 0.8
+    // 1. Sleek Floating Cyber Platform Base (Brushed Titanium + Emissive Cyan)
+    const baseMat = new THREE.MeshStandardMaterial({
+      color: 0x0f172a, roughness: 0.35, metalness: 0.90
     });
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(16, 1.2, 11), frameMat);
-    frame.position.y = -0.6;
-    group.add(frame);
+    const basePlate = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 5.2, 0.45, 36), baseMat);
+    basePlate.position.y = -0.22;
+    group.add(basePlate);
 
-    // Aluminum slat grid (underneath plate where sparks fall)
-    const slatMat = new THREE.MeshStandardMaterial({
-      color: 0x334155, roughness: 0.4, metalness: 0.9
+    // Glowing cyan cyber trim ring
+    const trimMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8, transparent: true, opacity: 0.85
     });
-    const slatGeo = new THREE.BoxGeometry(14.8, 0.35, 0.12);
-    for (let z = -4.5; z <= 4.5; z += 0.65) {
-      const slat = new THREE.Mesh(slatGeo, slatMat);
-      slat.position.set(0, -0.1, z);
-      group.add(slat);
+    const trimRing = new THREE.Mesh(new THREE.TorusGeometry(4.85, 0.08, 12, 48), trimMat);
+    trimRing.rotation.x = Math.PI / 2;
+    trimRing.position.y = 0.02;
+    group.add(trimRing);
+
+    // Inner holographic energy disc
+    const discMat = new THREE.MeshBasicMaterial({
+      color: 0x0284c7, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending
+    });
+    const energyDisc = new THREE.Mesh(new THREE.CircleGeometry(4.0, 32), discMat);
+    energyDisc.rotation.x = -Math.PI / 2;
+    energyDisc.position.y = 0.04;
+    group.add(energyDisc);
+
+    // Concentric pulsating holographic rings
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending
+    });
+    const innerRing1 = new THREE.Mesh(new THREE.RingGeometry(1.8, 1.95, 32), ringMat);
+    innerRing1.rotation.x = -Math.PI / 2;
+    innerRing1.position.y = 0.06;
+    const innerRing2 = new THREE.Mesh(new THREE.RingGeometry(3.1, 3.25, 32), ringMat);
+    innerRing2.rotation.x = -Math.PI / 2;
+    innerRing2.position.y = 0.06;
+    group.add(innerRing1, innerRing2);
+
+    // 4 Sleek emitter pylons with glowing cyan tips
+    const pylonMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b, roughness: 0.4, metalness: 0.85
+    });
+    const tipMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const pylonGeo = new THREE.CylinderGeometry(0.16, 0.22, 1.8, 16);
+    const tipGeo = new THREE.SphereGeometry(0.22, 16, 16);
+    const pylonRadius = 4.2;
+
+    for (let i = 0; i < 4; i++) {
+      const angle = (i * Math.PI) / 2 + Math.PI / 4;
+      const px = Math.cos(angle) * pylonRadius;
+      const pz = Math.sin(angle) * pylonRadius;
+      const pylon = new THREE.Mesh(pylonGeo, pylonMat);
+      pylon.position.set(px, 0.9, pz);
+      const tip = new THREE.Mesh(tipGeo, tipMat);
+      tip.position.set(px, 1.85, pz);
+      group.add(pylon, tip);
     }
 
-    // Precision fixture clamps holding down sheet corners
-    const clampMat = new THREE.MeshStandardMaterial({
-      color: 0x0284c7, roughness: 0.35, metalness: 0.85
+    // Dynamic Vertical Holographic Scan Ring (sweeps smoothly up through the key during materialization)
+    const scanRingMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending
     });
-    const clampGeo = new THREE.BoxGeometry(1.0, 0.3, 0.6);
-    [[-6.2, 0.12, -3.8], [6.2, 0.12, -3.8], [-6.2, 0.12, 3.8], [6.2, 0.12, 3.8]].forEach(([x, y, z]) => {
-      const cl = new THREE.Mesh(clampGeo, clampMat);
-      cl.position.set(x, y, z);
-      group.add(cl);
-    });
+    const scanRing = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.09, 16, 48), scanRingMat);
+    scanRing.rotation.x = Math.PI / 2;
+    scanRing.position.y = 0.8;
+    group.add(scanRing);
 
-    // The Raw Gold Sheet Blank sitting on the slats (0.22 unit thick)
-    const sheetMat = new THREE.MeshStandardMaterial({
-      color: 0xd97706, roughness: 0.32, metalness: 0.88, envMapIntensity: 1.2
-    });
-    const rawSheet = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.22, 7.8), sheetMat);
-    rawSheet.position.y = 0.0;
-    group.add(rawSheet);
-
-    // 2. High Bridge Rails across X and Z
-    const railMat = new THREE.MeshStandardMaterial({
-      color: 0x1e293b, roughness: 0.5, metalness: 0.85
-    });
-    const bridgeBeam = new THREE.Mesh(new THREE.BoxGeometry(17.5, 0.45, 0.6), railMat);
-    bridgeBeam.position.set(0, 5.2, 0);
-    group.add(bridgeBeam);
-
-    // Optical Cutting Head Assembly
-    const headAssembly = new THREE.Group();
-    group.add(headAssembly);
-
-    // Optical Head housing (machined gunmetal cylinder + cyan status ring)
-    const headMat = new THREE.MeshStandardMaterial({
-      color: 0x0f172a, roughness: 0.3, metalness: 0.95
-    });
-    const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.45, 1.6, 24), headMat);
-    housing.position.y = 1.8;
-    headAssembly.add(housing);
-
-    const statusRing = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.57, 0.57, 0.18, 24),
-      new THREE.MeshBasicMaterial({ color: 0x00f0ff })
-    );
-    statusRing.position.y = 1.95;
-    headAssembly.add(statusRing);
-
-    // Precision copper conical cutting nozzle
-    const nozzleMat = new THREE.MeshStandardMaterial({
-      color: 0xb45309, roughness: 0.2, metalness: 0.95
-    });
-    const nozzle = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.7, 24), nozzleMat);
-    nozzle.rotation.x = Math.PI; // point down
-    nozzle.position.y = 0.75;
-    headAssembly.add(nozzle);
-
-    // Cutting Laser Beam (Vertical needle of intense cyan-white light from nozzle to plate)
-    const beamGeo = new THREE.CylinderGeometry(0.03, 0.06, 0.75, 12);
-    beamGeo.translate(0, -0.375, 0);
-    const laserBeamMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff, transparent: true, opacity: 0.95
-    });
-    const laserBeam = new THREE.Mesh(beamGeo, laserBeamMat);
-    laserBeam.position.y = 0.75;
-    headAssembly.add(laserBeam);
-
-    // Beam Outer Glow Shroud
-    const haloGeo = new THREE.CylinderGeometry(0.1, 0.28, 0.75, 12);
-    haloGeo.translate(0, -0.375, 0);
-    const beamHaloMat = new THREE.MeshBasicMaterial({
-      color: 0x00f0ff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending
-    });
-    const beamHalo = new THREE.Mesh(haloGeo, beamHaloMat);
-    beamHalo.position.y = 0.75;
-    headAssembly.add(beamHalo);
-
-    // Blinding focal cutting spot light
-    const focalSpotLight = new THREE.PointLight(0x00f0ff, 8.0, 14);
-    focalSpotLight.position.set(0, 0.1, 0);
-    headAssembly.add(focalSpotLight);
-
-    // Amber melt under-glow light
-    const meltLight = new THREE.PointLight(0xff6600, 6.0, 8);
-    meltLight.position.set(0, 0.08, 0);
-    headAssembly.add(meltLight);
-
-    // Molten puddle disc on sheet surface
-    const puddleGeo = new THREE.CircleGeometry(0.35, 16);
-    puddleGeo.rotateX(-Math.PI / 2);
-    const moltenPuddle = new THREE.Mesh(
-      puddleGeo,
-      new THREE.MeshBasicMaterial({ color: 0xffedd5, transparent: true, opacity: 0.92 })
-    );
-    moltenPuddle.position.y = 0.14;
-    group.add(moltenPuddle);
-
-    // 3. Mathematical Key Contour Path (closed Catmull-Rom loop)
-    const pts = [];
-    const bowCenter = { x: -3.2, z: 0.0 };
-    const bowRadius = 1.8;
-    const bowArcStart = 0.42;
-    const bowArcEnd = Math.PI * 2 - 0.42;
-    for (let i = 0; i <= 30; i++) {
-      const a = bowArcStart + (i / 30) * (bowArcEnd - bowArcStart);
-      pts.push(new THREE.Vector3(
-        bowCenter.x + Math.cos(a) * bowRadius,
-        0.14,
-        bowCenter.z + Math.sin(a) * bowRadius
-      ));
+    // Shimmering quantum energy particle field
+    const pCount = 48;
+    const pGeo = new THREE.BufferGeometry();
+    const pPos = new Float32Array(pCount * 3);
+    for (let i = 0; i < pCount; i++) {
+      const r = 0.8 + Math.random() * 2.5;
+      const a = Math.random() * Math.PI * 2;
+      pPos[i * 3]     = Math.cos(a) * r;
+      pPos[i * 3 + 1] = 0.2 + Math.random() * 3.2;
+      pPos[i * 3 + 2] = Math.sin(a) * r;
     }
-    pts.push(new THREE.Vector3(-1.4, 0.14, -0.5));
-    pts.push(new THREE.Vector3(-0.9, 0.14, -0.5));
-    pts.push(new THREE.Vector3(-0.3, 0.14, -0.5));
-    pts.push(new THREE.Vector3(-0.15, 0.14, -1.05));
-    pts.push(new THREE.Vector3( 0.35, 0.14, -1.05));
-    pts.push(new THREE.Vector3( 0.5,  0.14, -0.5));
-    pts.push(new THREE.Vector3( 0.9,  0.14, -0.5));
-    pts.push(new THREE.Vector3( 1.05, 0.14, -1.35));
-    pts.push(new THREE.Vector3( 1.55, 0.14, -1.35));
-    pts.push(new THREE.Vector3( 1.7,  0.14, -0.5));
-    pts.push(new THREE.Vector3( 2.1,  0.14, -0.5));
-    pts.push(new THREE.Vector3( 2.25, 0.14, -0.95));
-    pts.push(new THREE.Vector3( 2.75, 0.14, -0.95));
-    pts.push(new THREE.Vector3( 2.9,  0.14, -0.5));
-    pts.push(new THREE.Vector3( 3.4,  0.14, -0.5));
-    pts.push(new THREE.Vector3( 3.8,  0.14, -0.25));
-    pts.push(new THREE.Vector3( 3.95, 0.14,  0.0));
-    pts.push(new THREE.Vector3( 3.8,  0.14,  0.42));
-    pts.push(new THREE.Vector3(-0.9,  0.14,  0.42));
-    pts.push(new THREE.Vector3(-1.4,  0.14,  0.5));
-    pts.push(new THREE.Vector3(
-      bowCenter.x + Math.cos(bowArcStart) * bowRadius,
-      0.14,
-      bowCenter.z + Math.sin(bowArcStart) * bowRadius
-    ));
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    const pMat = new THREE.PointsMaterial({
+      color: 0x38bdf8, size: 0.26, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending
+    });
+    const particles = new THREE.Points(pGeo, pMat);
+    group.add(particles);
 
-    const cutCurve = new THREE.CatmullRomCurve3(pts, true, 'centripetal', 0.15);
+    // Central Core Illumination PointLight
+    const coreLight = new THREE.PointLight(0x38bdf8, 3.5, 20);
+    coreLight.position.set(0, 2.2, 0);
+    group.add(coreLight);
 
-    // 4. Dynamic Kerf Seam Line with vertex coloring
-    const maxKerfPts = 300;
-    const kerfPositions = new Float32Array(maxKerfPts * 3);
-    const kerfColors = new Float32Array(maxKerfPts * 3);
-    const kerfGeo = new THREE.BufferGeometry();
-    kerfGeo.setAttribute('position', new THREE.BufferAttribute(kerfPositions, 3));
-    kerfGeo.setAttribute('color', new THREE.BufferAttribute(kerfColors, 3));
-    const kerfLine = new THREE.Line(
-      kerfGeo,
-      new THREE.LineBasicMaterial({ vertexColors: true, linewidth: 2 })
-    );
-    group.add(kerfLine);
-
-    // 5. Physics Sparks Particle System
-    const sparkCount = 60;
-    const sparkGeo = new THREE.BufferGeometry();
-    const sparkPos = new Float32Array(sparkCount * 3);
-    const sparkCol = new Float32Array(sparkCount * 3);
-    const sparksData = [];
-    for (let i = 0; i < sparkCount; i++) {
-      sparkPos[i * 3 + 1] = -100;
-      sparkCol[i * 3]     = 1.0;
-      sparkCol[i * 3 + 1] = 0.85;
-      sparkCol[i * 3 + 2] = 0.3;
-      sparksData.push({
-        pos: new THREE.Vector3(0, -100, 0),
-        vel: new THREE.Vector3(),
-        life: 1.0,
-        maxLife: 0.25
-      });
-    }
-    sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
-    sparkGeo.setAttribute('color', new THREE.BufferAttribute(sparkCol, 3));
-    const sparkPoints = new THREE.Points(
-      sparkGeo,
-      new THREE.PointsMaterial({
-        size: 0.35, vertexColors: true, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending
-      })
-    );
-    group.add(sparkPoints);
-
-    // Dynamic Handles
-    this.laserCutterData = {
-      bridgeBeam,
-      headAssembly,
-      laserBeam,
-      beamHalo,
-      focalSpotLight,
-      meltLight,
-      moltenPuddle,
-      cutCurve,
-      maxKerfPts,
-      kerfLine,
-      sparkCount,
-      sparkPoints,
-      sparksData,
-      lastTime: performance.now()
+    // Dynamic Handles for animation loop
+    this.materializerData = {
+      scanRing,
+      scanRingMat,
+      innerRing1,
+      innerRing2,
+      particles,
+      coreLight
     };
 
     return group;
   }
 
-  createKeyMaterializer() {
-    return this.createLaserCutterForge();
+  createLaserCutterForge() {
+    return this.createKeyMaterializer();
   }
 
   /* ---- 3D Diamond-Angled Monopoly "GO TO JAIL" Tile (Using original picture, facing LEFT, rotated 45° as a diamond!) ---- */
@@ -2053,6 +1949,7 @@ class PushnotOrbit {
   updateBrainAndLedger(progress) {
     const pop = Math.min(1, progress / 0.15);
     const ease = 1 - Math.pow(1 - pop, 3);
+    this.brainGroup.visible = false;
     this.brainGroup.scale.setScalar(Math.max(0.01, ease));
 
     const matched = progress >= 0.72;
@@ -2301,19 +2198,19 @@ class PushnotOrbit {
       new THREE.CylinderGeometry(0.7, 0.9, 0.8, 16),
       new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.9, roughness: 0.2 })
     );
-    poleBase.position.set(-2.8, roofY + 0.4, 0);
+    poleBase.position.set(-2.8, roofY + 0.4, -2.4);
     group.add(poleBase);
 
     const pole = new THREE.Mesh(
       new THREE.CylinderGeometry(0.28, 0.36, 18, 16),
       new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.18 })
     );
-    pole.position.set(-2.8, roofY + 9.0, 0);
+    pole.position.set(-2.8, roofY + 9.0, -2.4);
     const finial = new THREE.Mesh(
       new THREE.SphereGeometry(0.65, 16, 16),
       new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.95, roughness: 0.15 })
     );
-    finial.position.set(-2.8, roofY + 18.2, 0);
+    finial.position.set(-2.8, roofY + 18.2, -2.4);
     group.add(pole, finial);
 
     // High-res Swiss Flag (crisp red square + white cross)
@@ -2336,7 +2233,7 @@ class PushnotOrbit {
       map: fTex, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.05
     });
     this.swissFlagMesh = new THREE.Mesh(flagGeo, flagMat);
-    this.swissFlagMesh.position.set(3.2, roofY + 11.5, 0);
+    this.swissFlagMesh.position.set(3.2, roofY + 11.5, -2.4);
     this.swissFlagBase = Float32Array.from(flagGeo.attributes.position.array);
     group.add(this.swissFlagMesh);
 
@@ -2704,16 +2601,16 @@ class PushnotOrbit {
     if (this.homeSweetHomeScene) {
       homeWrap.add(this.homeSweetHomeScene.clone(true));
     }
-    // Tilted up to directly face the user and elevated camera view
-    homeWrap.position.set(10.2, 1.4, 0.4);
-    homeWrap.rotation.set(-0.48, -0.15, 0); // ~27.5° pitch up so front door, windows and porch face user
+    // Tilted 45 degrees forward to face the user and showcase the front yard, facade, and roof
+    homeWrap.position.set(10.2, 2.2, 0.4);
+    homeWrap.rotation.set(Math.PI / 4, -0.15, 0); // 45° tilt forward the other way
     group.add(homeWrap);
 
     // Front yard address plaque standing on front-right curb of driveway
-    // Tilted in harmony with the house so plaque faces user
+    // Tilted in harmony with the house (45°) so plaque faces user
     const addrPlaque = this.createHouseAddressPlaque();
-    addrPlaque.position.set(14.2, 0.8, 4.0);
-    addrPlaque.rotation.set(-0.40, -0.22, 0);
+    addrPlaque.position.set(14.2, 0.4, 4.0);
+    addrPlaque.rotation.set(Math.PI / 4, -0.15, 0);
     group.add(addrPlaque);
 
     // Dedicated localized architectural lighting rig strictly on the home & bundle
@@ -3257,6 +3154,114 @@ class PushnotOrbit {
     return group;
   }
 
+  /* ---- 3D Letters 'EDR' (Emergency Disclosure Request) below the Judicial Gavel ---- */
+  createEdr3DLetters() {
+    const group = new THREE.Group();
+
+    // Polished golden brass material matching the gavel's brass bands
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      metalness: 0.90,
+      roughness: 0.18,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.45
+    });
+
+    // 1. Procedural 3D block-letter geometry for 'EDR' (renders instantly with zero network/font latency)
+    const buildBlockLetters = () => {
+      const g = new THREE.Group();
+      const thick = 0.32;
+      const h = 1.35;
+      const bar = 0.22;
+
+      // Letter 'E' (center at x = -1.25)
+      const eGroup = new THREE.Group();
+      eGroup.position.x = -1.25;
+      const eStem = new THREE.Mesh(new THREE.BoxGeometry(bar, h, thick), brassMat);
+      eStem.position.set(-0.35, 0, 0);
+      const eTop = new THREE.Mesh(new THREE.BoxGeometry(0.75, bar, thick), brassMat);
+      eTop.position.set(0.02, h / 2 - bar / 2, 0);
+      const eMid = new THREE.Mesh(new THREE.BoxGeometry(0.55, bar, thick), brassMat);
+      eMid.position.set(-0.08, 0, 0);
+      const eBot = new THREE.Mesh(new THREE.BoxGeometry(0.75, bar, thick), brassMat);
+      eBot.position.set(0.02, -h / 2 + bar / 2, 0);
+      eGroup.add(eStem, eTop, eMid, eBot);
+
+      // Letter 'D' (center at x = 0.0)
+      const dGroup = new THREE.Group();
+      dGroup.position.x = 0.0;
+      const dStem = new THREE.Mesh(new THREE.BoxGeometry(bar, h, thick), brassMat);
+      dStem.position.set(-0.40, 0, 0);
+      const dTop = new THREE.Mesh(new THREE.BoxGeometry(0.55, bar, thick), brassMat);
+      dTop.position.set(-0.10, h / 2 - bar / 2, 0);
+      const dBot = new THREE.Mesh(new THREE.BoxGeometry(0.55, bar, thick), brassMat);
+      dBot.position.set(-0.10, -h / 2 + bar / 2, 0);
+      const dSpine = new THREE.Mesh(new THREE.BoxGeometry(bar, h * 0.76, thick), brassMat);
+      dSpine.position.set(0.35, 0, 0);
+      const dTopCorner = new THREE.Mesh(new THREE.BoxGeometry(bar, bar * 1.4, thick), brassMat);
+      dTopCorner.rotation.z = Math.PI / 4;
+      dTopCorner.position.set(0.24, h / 2 - bar * 0.8, 0);
+      const dBotCorner = new THREE.Mesh(new THREE.BoxGeometry(bar, bar * 1.4, thick), brassMat);
+      dBotCorner.rotation.z = -Math.PI / 4;
+      dBotCorner.position.set(0.24, -h / 2 + bar * 0.8, 0);
+      dGroup.add(dStem, dTop, dBot, dSpine, dTopCorner, dBotCorner);
+
+      // Letter 'R' (center at x = 1.25)
+      const rGroup = new THREE.Group();
+      rGroup.position.x = 1.25;
+      const rStem = new THREE.Mesh(new THREE.BoxGeometry(bar, h, thick), brassMat);
+      rStem.position.set(-0.35, 0, 0);
+      const rTop = new THREE.Mesh(new THREE.BoxGeometry(0.60, bar, thick), brassMat);
+      rTop.position.set(-0.05, h / 2 - bar / 2, 0);
+      const rMid = new THREE.Mesh(new THREE.BoxGeometry(0.60, bar, thick), brassMat);
+      rMid.position.set(-0.05, 0.08, 0);
+      const rSpine = new THREE.Mesh(new THREE.BoxGeometry(bar, h * 0.42, thick), brassMat);
+      rSpine.position.set(0.30, 0.38, 0);
+      const rLeg = new THREE.Mesh(new THREE.BoxGeometry(bar, h * 0.62, thick), brassMat);
+      rLeg.rotation.z = -Math.PI / 4.5;
+      rLeg.position.set(0.12, -0.32, 0);
+      rGroup.add(rStem, rTop, rMid, rSpine, rLeg);
+
+      g.add(eGroup, dGroup, rGroup);
+      return g;
+    };
+
+    let activeMesh = buildBlockLetters();
+    group.add(activeMesh);
+
+    // Warm illumination point light for EDR letters
+    const edrLight = new THREE.PointLight(0xfef08a, 2.8, 12);
+    edrLight.position.set(0, 0, 1.0);
+    group.add(edrLight);
+
+    // 2. Asynchronously upgrade to beveled TextGeometry when font is loaded
+    const fontLoader = new FontLoader();
+    fontLoader.load('fonts/helvetiker_bold.typeface.json', (font) => {
+      try {
+        const textGeo = new TextGeometry('EDR', {
+          font: font,
+          size: 1.35,
+          depth: 0.35,
+          curveSegments: 8,
+          bevelEnabled: true,
+          bevelThickness: 0.05,
+          bevelSize: 0.03,
+          bevelSegments: 3
+        });
+        textGeo.center();
+        const textMesh = new THREE.Mesh(textGeo, brassMat);
+        textMesh.castShadow = true;
+        group.remove(activeMesh);
+        activeMesh = textMesh;
+        group.add(activeMesh);
+      } catch (e) {
+        console.warn('TextGeometry creation fallback:', e);
+      }
+    });
+
+    return group;
+  }
+
   initLeoStage() {
     // Underside Law Enforcement Reverse-Trace Stage (swings upright when worldPivot flips 180°!)
     // Spaced out radial distance so central RCMP Green Timbers centerpiece has ample courtyard breathing room
@@ -3305,6 +3310,10 @@ class PushnotOrbit {
     this.judicialGavel.visible = false;
     this.leoGroup.add(this.judicialGavel);
     this.exigentDemand = this.judicialGavel; // backwards-compatible alias
+    // 3D Extruded Letters 'EDR' (Emergency Disclosure Request) traveling below the Judicial Gavel
+    this.edrGroup = this.createEdr3DLetters();
+    this.edrGroup.visible = false;
+    this.leoGroup.add(this.edrGroup);
     this.leoTops.ag = 20;
 
     // LEO investigative arcs radiating from the central RCMP Green Timbers HQ
@@ -3808,74 +3817,85 @@ class PushnotOrbit {
         if (c.geometry) c.geometry.dispose();
       });
 
-      // Balanced, normal law enforcement architectural finish: visible white crest, warm wood foyer, and reflective blue glass
+      // Custom RCMP building finish per user directive:
+      // 1. Remove all glass (matte black matching building, zero glass sheen/reflection)
+      // 2. Leave wood on awning and wood wall at front entrance (0x8a532b)
+      // 3. Black for the building (walls, roofs, window openings, trims)
+      // 4. Show the white logo (crisp glowing white bison crest decal & police signage)
       m.traverse(c => {
         if (!c.isMesh) return;
         c.castShadow = true;
         c.receiveShadow = true;
-        if (c.material) {
-          c.material.envMapIntensity = 0.8;
-          const matName = (c.material.name || '').toLowerCase();
-          const meshName = (c.name || '').toLowerCase();
-          const isBisonCrest = meshName.includes('crest') || meshName.includes('bison') ||
-                               matName.includes('bison') || matName.includes('crest');
-          const isWoodWall = matName.includes('wood') || meshName.includes('wood');
-          const isGlassOrWindow = matName.includes('glass') || matName.includes('window') ||
-                                  matName.includes('backing') || matName.includes('atrium') ||
-                                  meshName.includes('glazing');
-          const isEntranceAccent = meshName.includes('canopy') || meshName.includes('sign') ||
-                                   matName.includes('canopy') || matName.includes('sign');
+        const meshName = (c.name || '').toLowerCase();
+        const mats = Array.isArray(c.material) ? c.material : (c.material ? [c.material] : []);
 
-          if (isBisonCrest) {
-            // Crisp, brilliant white RCMP bison crest clearly visible on the front glass atrium
-            if (c.material.color) c.material.color.setHex(0xffffff);
-            c.material.roughness = 0.15;
-            c.material.metalness = 0.25;
-            if (c.material.emissive) {
-              c.material.emissive.setHex(0xffffff);
-              c.material.emissiveIntensity = 0.95;
+        mats.forEach(mat => {
+          if (!mat) return;
+          mat.envMapIntensity = 0.0;
+          const matName = (mat.name || '').toLowerCase();
+
+          // 1. White logo & official police signage
+          const isLogo = matName.includes('crest') || matName.includes('bison') ||
+                         meshName.includes('bison crest') || matName.includes('white etched') ||
+                         matName.includes('warm white signage') ||
+                         meshName === 'canada' || meshName === 'du canada' ||
+                         meshName.includes('mounted police') || meshName.includes('royal canadian') ||
+                         meshName.includes('gendarmerie royale');
+
+          // 2. Wood on the awning & wood wall at front entrance
+          const isWood = !isLogo && (
+            matName.includes('wood') || meshName.includes('canopy') ||
+            matName.includes('canopy') || matName.includes('warm neutral backing at public entrance')
+          );
+
+          // 3. Glass to remove (matte black matching building, zero reflections)
+          const isGlass = !isLogo && !isWood && (
+            matName.includes('glass') || meshName.includes('glaz') || matName.includes('glaz') || matName.includes('window')
+          );
+
+          if (isLogo) {
+            // Crisp, glowing white RCMP bison crest decal & entrance signage
+            if (mat.color) mat.color.setHex(0xffffff);
+            mat.roughness = 0.15;
+            mat.metalness = 0.35;
+            if (mat.emissive) {
+              mat.emissive.setHex(0xffffff);
+              mat.emissiveIntensity = 1.0;
             }
-          } else if (isWoodWall) {
-            // Warm rich natural cedar/wood paneling clearly visible at the entrance foyer & canopy
-            if (c.material.color) c.material.color.setHex(0xa05a2c);
-            c.material.roughness = 0.55;
-            c.material.metalness = 0.05;
-            if (c.material.emissive) {
-              c.material.emissive.setHex(0x3d1c06);
-              c.material.emissiveIntensity = 0.22;
-            }
-          } else if (isGlassOrWindow) {
-            // Clean, reflective blue-tinted architectural glass clearly visible across atrium and window bands
-            if (c.material.color) c.material.color.setHex(0x38bdf8);
-            c.material.roughness = 0.12;
-            c.material.metalness = 0.45;
-            if (c.material.emissive) {
-              c.material.emissive.setHex(0x0284c7);
-              c.material.emissiveIntensity = 0.35;
-            }
-            c.material.transparent = true;
-            c.material.opacity = 0.88;
-          } else if (isEntranceAccent) {
-            // Clean metallic entrance trim and canopy framework
-            if (c.material.color) c.material.color.setHex(0xe2e8f0);
-            c.material.roughness = 0.30;
-            c.material.metalness = 0.40;
-            if (c.material.emissive) {
-              c.material.emissive.setHex(0x000000);
-              c.material.emissiveIntensity = 0.0;
-            }
+            mat.transparent = true;
+            mat.depthWrite = false;
+            mat.polygonOffset = true;
+            mat.polygonOffsetFactor = -2;
+            mat.polygonOffsetUnits = -2;
+            mat.side = THREE.DoubleSide;
+            mat.visible = true;
+          } else if (isWood) {
+            // Warm rich natural wood on the awning & entrance foyer wall
+            if (mat.color) mat.color.setHex(0x8a532b);
+            mat.roughness = 0.65;
+            mat.metalness = 0.05;
+            mat.visible = true;
+            mat.opacity = 1.0;
+            mat.transparent = false;
+          } else if (isGlass) {
+            // Glass removed: dark tactical slate matching building with zero reflections
+            if (mat.color) mat.color.setHex(0x18202e);
+            mat.roughness = 0.95;
+            mat.metalness = 0.0;
+            mat.visible = true;
+            mat.opacity = 1.0;
+            mat.transparent = false;
           } else {
-            // Clean dark slate/charcoal building facade: crisp architectural geometry visible under light
-            if (c.material.color) c.material.color.setHex(0x222c3d);
-            c.material.roughness = 0.70;
-            c.material.metalness = 0.20;
-            if (c.material.emissive) {
-              c.material.emissive.setHex(0x000000);
-              c.material.emissiveIntensity = 0.0;
-            }
+            // Dark tactical slate/charcoal exterior across roof, walls, and shells (0x18202e)
+            if (mat.color) mat.color.setHex(0x18202e);
+            mat.roughness = 0.88;
+            mat.metalness = 0.12;
+            mat.visible = true;
+            mat.opacity = 1.0;
+            mat.transparent = false;
           }
-          c.material.needsUpdate = true;
-        }
+          mat.needsUpdate = true;
+        });
       });
 
       // Ground and angle the RCMP Green Timbers Headquarters building footprint at center (0, 0, 0)
@@ -3884,34 +3904,25 @@ class PushnotOrbit {
       this.leoTops.swat = this.ground(m, 76.0, this.leoPos.swat);
       this.leoGroup.add(m);
 
-      // Balanced normal lighting rig for the central RCMP Green Timbers centerpiece
-      this.rcmpLightingGroup = new THREE.Group();
-      this.rcmpLightingGroup.userData.stationKey = 'swat';
+      // Dedicated Dramatic Lighting Rig for RCMP Green Timbers Node
+      this.rcmpDaylightGroup = new THREE.Group();
+      this.rcmpDaylightGroup.userData.stationKey = 'swat';
 
-      // 1. Key spotlight focused on front entrance canopy, wood wall, glass atrium & white crest
-      const spotLight = new THREE.SpotLight(0xfffaea, 55.0, 180, Math.PI / 3.2, 0.45, 1.1);
-      spotLight.position.set(this.leoPos.swat.x + 10.0, 52.0, this.leoPos.swat.z + 30.0);
-      spotLight.target.position.set(this.leoPos.swat.x + 8.0, 8.0, this.leoPos.swat.z + 6.0);
+      // Bright dramatic spotlight directly lighting the entrance canopy, wooden wall, RCMP crest, and courtyard
+      const spotLight = new THREE.SpotLight(0xfffae0, 110.0, 240, Math.PI / 3.2, 0.45, 1.1);
+      spotLight.position.set(this.leoPos.swat.x + 12.0, 58.0, this.leoPos.swat.z + 32.0);
+      spotLight.target.position.set(this.leoPos.swat.x + 14.0, 6.5, this.leoPos.swat.z + 8.0);
       spotLight.castShadow = true;
-      this.rcmpLightingGroup.add(spotLight);
-      this.rcmpLightingGroup.add(spotLight.target);
+      this.rcmpDaylightGroup.add(spotLight);
+      this.rcmpDaylightGroup.add(spotLight.target);
 
-      // 2. Soft entrance fill light illuminating the wood foyer and glass entry
-      const entranceLight = new THREE.PointLight(0xfff5ea, 15.0, 42, 1.2);
-      entranceLight.position.set(this.leoPos.swat.x + 8.0, 9.0, this.leoPos.swat.z + 10.0);
-      this.rcmpLightingGroup.add(entranceLight);
+      // Warm entrance illumination pool highlighting canopy and silver RCMP crest
+      const entranceLight = new THREE.PointLight(0xfffaea, 25.0, 52, 1.2);
+      entranceLight.position.set(this.leoPos.swat.x + 8.0, 10.5, this.leoPos.swat.z + 10.0);
+      this.rcmpDaylightGroup.add(entranceLight);
 
-      // 3. West Wing building fill light
-      const westFill = new THREE.PointLight(0xdbeafe, 10.0, 65, 1.3);
-      westFill.position.set(this.leoPos.swat.x - 18.0, 22.0, this.leoPos.swat.z + 18.0);
-      this.rcmpLightingGroup.add(westFill);
-
-      // 4. East Wing building fill light
-      const eastFill = new THREE.PointLight(0xfff7ed, 10.0, 65, 1.3);
-      eastFill.position.set(this.leoPos.swat.x + 22.0, 22.0, this.leoPos.swat.z + 16.0);
-      this.rcmpLightingGroup.add(eastFill);
-
-      this.leoGroup.add(this.rcmpLightingGroup);
+      // Building footprint stands directly on ground plane with zero plinth / zero base slab / zero ground circle
+      this.leoGroup.add(this.rcmpDaylightGroup);
       done();
     }, undefined, done);
 
@@ -3951,8 +3962,8 @@ class PushnotOrbit {
         if (hw) {
           hw.clear();
           hw.add(houseRoot.clone(true));
-          hw.position.set(10.2, 1.4, 0.4);
-          hw.rotation.set(-0.48, -0.15, 0);
+          hw.position.set(10.2, 2.2, 0.4);
+          hw.rotation.set(Math.PI / 4, -0.15, 0);
         }
       };
       attachHouse(this.leoSubscriberBundle);
@@ -3964,22 +3975,36 @@ class PushnotOrbit {
     this.loader.load('models/leo/nikko_maple.glb', (gltf) => {
       const treeModel = gltf.scene;
       treeModel.traverse((c) => {
-        if (c.isMesh) {
-          c.castShadow = true;
-          c.receiveShadow = true;
-          if (c.material) {
-            c.material = c.material.clone();
-            const matName = (c.material.name || '').toLowerCase();
-            const meshName = (c.name || '').toLowerCase();
-            // Black out the trees completely (pitch black tactical silhouette per user request)
-            c.material.color.set('#040507');
-            c.material.roughness = 0.95;
-            c.material.metalness = 0.0;
-            if (c.material.emissive) c.material.emissive.set('#000000');
-            c.material.emissiveIntensity = 0;
-            c.material.needsUpdate = true;
+        if (!c.isMesh) return;
+        c.castShadow = true;
+        c.receiveShadow = true;
+        const meshName = (c.name || '').toLowerCase();
+        const mats = Array.isArray(c.material) ? c.material : (c.material ? [c.material] : []);
+        mats.forEach((mat) => {
+          if (!mat) return;
+          const matName = (mat.name || '').toLowerCase();
+          mat.envMapIntensity = 0.0;
+          if (matName.includes('leaf') || meshName.includes('leaf')) {
+            // Match the dark tactical slate color of the RCMP building (0x18202e)
+            // Replace diffuse color texture while preserving authentic alpha transparency cutouts
+            mat.color.setHex(0x18202e);
+            mat.roughness = 0.88;
+            mat.metalness = 0.12;
+            mat.onBeforeCompile = (shader) => {
+              shader.fragmentShader = shader.fragmentShader.replace(
+                'diffuseColor *= sampledDiffuseColor;',
+                'diffuseColor = vec4(diffuse, sampledDiffuseColor.a);'
+              );
+            };
+          } else {
+            // Trunk and branches in matching dark building slate
+            mat.map = null;
+            mat.color.setHex(0x18202e);
+            mat.roughness = 0.88;
+            mat.metalness = 0.12;
           }
-        }
+          mat.needsUpdate = true;
+        });
       });
 
       // Target tree height: about half the height of the RCMP building (~10.5 units)
@@ -4426,10 +4451,25 @@ class PushnotOrbit {
       depthWrite: false
     });
 
-    // 9:16 portrait video plane standing free outside/above the Proton server node
-    const videoGeo = new THREE.PlaneGeometry(10.5, 18.5);
+    // Video plane cropped to subject and anchored at bottom
+    // JJ Jameson is in UV range [vMin=0.312, vMax=0.688], aspect ratio 1.40 (1010x721px)
+    const vidW = 8.6;
+    const vidH = 6.2;
+    const videoGeo = new THREE.PlaneGeometry(vidW, vidH);
+    const uvs = videoGeo.attributes.uv;
+    const uMin = 0.04, uMax = 0.98;
+    const vMin = 0.312, vMax = 0.688;
+    for (let i = 0; i < uvs.count; i++) {
+      const u = uvs.getX(i);
+      const v = uvs.getY(i);
+      uvs.setXY(i, uMin + u * (uMax - uMin), vMin + v * (vMax - vMin));
+    }
+    uvs.needsUpdate = true;
+    videoGeo.translate(0, vidH / 2, 0); // anchor bottom of JJ Jameson to y = 0
+
     this.swissVideoMesh = new THREE.Mesh(videoGeo, chromakeyMat);
-    this.swissVideoMesh.position.set(this.leoPos.proton.x + 3.0, 31.0, this.leoPos.proton.z + 4.5);
+    // Positioned directly on the Proton server roof (roofY = 22.8) in world coordinates
+    this.swissVideoMesh.position.set(-58.85, 22.8, -58.85);
     this.swissVideoMesh.visible = false;
     this.swissVideoMesh.userData.stationKey = 'proton';
     this.leoGroup.add(this.swissVideoMesh);
@@ -4820,6 +4860,11 @@ class PushnotOrbit {
     if (btnDeny) {
       btnDeny.addEventListener('click', () => dismissPermissionPrompt(false));
     }
+    const searchParams = new URLSearchParams(window.location.search);
+    if ((searchParams.get('mode') && searchParams.get('mode') !== 'setup') || searchParams.has('dismiss')) {
+      if (permDialog) permDialog.style.display = 'none';
+      if (blurBackdrop) blurBackdrop.style.display = 'none';
+    }
     this.renderSliderTicks();
 
     document.getElementById('scrub').addEventListener('input', (e) => {
@@ -5008,6 +5053,7 @@ class PushnotOrbit {
     document.getElementById('scrub').value = Math.round(t * 1000);
     document.getElementById('scrub-pct').textContent = Math.round(t * 100) + '%';
 
+    if (this.edrGroup) this.edrGroup.visible = false;
     this.appOrb.visible = false;
     this.tokenKey.visible = false;
     this.tokenKey.scale.setScalar(1.2);
@@ -5126,121 +5172,54 @@ class PushnotOrbit {
         moverText = this.currentOS === 'ios' ? '📲 Request APNs Token' : '📲 Request FCM Token';
         moverCls = 'cyan';
       } else if (t < 0.60) {
-        // Step 5: High-Precision CNC Fiber Laser Key Fabrication (No HUD clutter, pure laser cut!)
+        // Step 5: Holographic Key Materialization (Zero laser cut / zero CNC clutter)
         const mp = seg(t, 0.48, 0.60);
         const forgePos = new THREE.Vector3(POS.post.x, this.tops.post + 6, POS.post.z);
         this.keyForge.visible = true;
         this.keyForge.position.copy(forgePos);
 
-        const LC = this.laserCutterData;
-        if (LC) {
-          const isCutting = mp < 0.78;
-          const cutProgress = Math.min(1.0, mp / 0.75);
-          const headTargetPos = LC.cutCurve.getPoint(cutProgress);
+        const MD = this.materializerData;
+        const now = performance.now();
 
-          let headY = 0.0;
-          if (mp >= 0.78) {
-            const liftZ = Math.min(1.0, (mp - 0.78) / 0.22);
-            headY = liftZ * 2.8; // Z-axis nozzle retracts
-          }
+        if (MD) {
+          // Slowly rotate concentric energy rings
+          MD.innerRing1.rotation.z = now * 0.002;
+          MD.innerRing2.rotation.z = -now * 0.0015;
 
-          LC.headAssembly.position.set(headTargetPos.x, headY, headTargetPos.z);
-          LC.bridgeBeam.position.z = headTargetPos.z;
+          // Materialization phase (0.0 to 0.75): Key forms out of light as scan ring sweeps up
+          if (mp < 0.75) {
+            const formProgress = mp / 0.75; // 0 to 1
+            const scanY = 0.6 + formProgress * 3.4;
+            MD.scanRing.position.y = scanY;
+            MD.scanRing.scale.setScalar(1.0 + Math.sin(mp * Math.PI * 8) * 0.15);
+            MD.scanRingMat.opacity = 0.95;
+            MD.coreLight.intensity = 3.5 + Math.sin(mp * 16.0) * 2.0;
 
-          // Vertical laser beam & intense focal spot lights
-          if (isCutting) {
-            LC.laserBeam.visible = true;
-            LC.beamHalo.visible = true;
-            LC.focalSpotLight.intensity = 7.0 + Math.random() * 2.0;
-            LC.meltLight.intensity = 5.0 + Math.random() * 2.0;
-            LC.moltenPuddle.visible = true;
-            LC.moltenPuddle.position.set(headTargetPos.x, 0.14, headTargetPos.z);
-          } else {
-            LC.laserBeam.visible = false;
-            LC.beamHalo.visible = false;
-            LC.focalSpotLight.intensity = 0;
-            LC.meltLight.intensity = 0;
-            LC.moltenPuddle.visible = false;
-          }
-
-          // Dynamic Kerf Line (white-hot tip cooling to dark cut seam)
-          const kerfCount = Math.floor(cutProgress * LC.maxKerfPts);
-          const posAttr = LC.kerfLine.geometry.attributes.position;
-          const colAttr = LC.kerfLine.geometry.attributes.color;
-
-          for (let i = 0; i < LC.maxKerfPts; i++) {
-            if (i <= kerfCount) {
-              const u = i / LC.maxKerfPts;
-              const pt = LC.cutCurve.getPoint(u);
-              posAttr.setXYZ(i, pt.x, 0.14, pt.z);
-
-              const distFromTip = (kerfCount - i) / 20;
-              if (distFromTip < 1.0) {
-                colAttr.setXYZ(i, 1.0, 0.95 - distFromTip * 0.3, 0.2);
-              } else if (distFromTip < 3.0) {
-                colAttr.setXYZ(i, 0.95, 0.25, 0.05);
-              } else {
-                colAttr.setXYZ(i, 0.22, 0.15, 0.05);
-              }
-            } else {
-              posAttr.setXYZ(i, headTargetPos.x, -50, headTargetPos.z);
-              colAttr.setXYZ(i, 0, 0, 0);
-            }
-          }
-          posAttr.needsUpdate = true;
-          colAttr.needsUpdate = true;
-
-          // Physics sparks cascade downward
-          const now = performance.now();
-          const dt = Math.min(0.05, (now - LC.lastTime) * 0.001);
-          LC.lastTime = now;
-
-          const pArr = LC.sparkPoints.geometry.attributes.position.array;
-          for (let i = 0; i < LC.sparkCount; i++) {
-            const s = LC.sparksData[i];
-            s.life += dt;
-            if (s.life >= s.maxLife) {
-              if (isCutting) {
-                s.life = 0;
-                s.maxLife = 0.12 + Math.random() * 0.18;
-                s.pos.copy(headTargetPos).add(new THREE.Vector3(
-                  (Math.random() - 0.5) * 0.1, 0.14, (Math.random() - 0.5) * 0.1
-                ));
-                const ang = Math.random() * Math.PI * 2;
-                const spd = 3.5 + Math.random() * 6.5;
-                s.vel.set(Math.cos(ang) * spd, (Math.random() * 2.5) - 2.0, Math.sin(ang) * spd);
-              } else {
-                pArr[i * 3 + 1] = -100;
-                continue;
-              }
-            }
-            s.vel.y -= 14.0 * dt;
-            s.pos.addScaledVector(s.vel, dt);
-            if (s.pos.y < -0.8) {
-              s.pos.y = -0.8;
-              s.vel.y *= -0.25;
-            }
-            pArr[i * 3]     = s.pos.x;
-            pArr[i * 3 + 1] = s.pos.y;
-            pArr[i * 3 + 2] = s.pos.z;
-          }
-          LC.sparkPoints.geometry.attributes.position.needsUpdate = true;
-
-          // Finished 3D Golden Token Key Lift & Presentation Rotation
-          if (mp >= 0.78) {
+            // Key scales up from center as it materializes
             this.tokenKey.visible = true;
-            const keyLiftProg = THREE.MathUtils.smoothstep(mp, 0.78, 0.98);
-            this.tokenKey.position.set(forgePos.x - 0.5, forgePos.y + 0.15 + keyLiftProg * 3.2, forgePos.z);
-            this.tokenKey.scale.setScalar(1.2);
-            this.tokenKey.rotation.y = now * 0.0025;
-            this.tokenKey.rotation.x = Math.sin(now * 0.002) * 0.1;
+            const keyScale = THREE.MathUtils.smoothstep(formProgress, 0.05, 1.0) * 1.2;
+            this.tokenKey.scale.setScalar(keyScale);
+            this.tokenKey.position.set(forgePos.x, forgePos.y + 2.2, forgePos.z);
+            this.tokenKey.rotation.y = mp * Math.PI * 4;
+            this.tokenKey.rotation.x = Math.sin(mp * Math.PI * 2) * 0.1;
+            this.tokenKey.rotation.z = 0;
           } else {
-            this.tokenKey.visible = false;
+            // Fully materialized phase (0.75 to 1.0): Key floats up into ready presentation pose
+            const liftProgress = (mp - 0.75) / 0.25;
+            MD.scanRingMat.opacity = Math.max(0, 0.95 * (1.0 - liftProgress));
+            MD.coreLight.intensity = 3.5 + (1.0 - liftProgress) * 2.0;
+
+            this.tokenKey.visible = true;
+            this.tokenKey.scale.setScalar(1.2);
+            this.tokenKey.position.set(forgePos.x, forgePos.y + 2.2 + liftProgress * 1.5, forgePos.z);
+            this.tokenKey.rotation.y = now * 0.0025;
+            this.tokenKey.rotation.x = 0;
+            this.tokenKey.rotation.z = 0;
           }
         }
 
         moverPos = forgePos.clone().add(new THREE.Vector3(0, 6.2, 0));
-        moverText = 'NEW TOKEN CREATED';
+        moverText = this.currentOS === 'ios' ? '✨ APNs Token Materialized' : '✨ FCM Token Materialized';
         moverCls = 'cyan';
       } else if (t < 0.70) {
         // Step 6: Token returns to Phone
@@ -5298,7 +5277,7 @@ class PushnotOrbit {
         const bp = seg(t, 0.56, 0.78);
         this.pushOrb.visible = true;
         this.pushOrb.position.set(POS.post.x, 26, POS.post.z);
-        this.brainGroup.visible = true;
+        this.brainGroup.visible = false;
         this.updateBrainAndLedger(bp);
         showLedger = true;
         moverPos = new THREE.Vector3(POS.post.x, 26, POS.post.z);
@@ -5435,6 +5414,11 @@ class PushnotOrbit {
             const strikeOsc = Math.sin(u * Math.PI * 6) * 0.18;
             this.judicialGavel.rotateX(-0.55 + strikeOsc);
             this.judicialGavel.scale.setScalar(1.0);
+            if (this.edrGroup) {
+              this.edrGroup.visible = true;
+              this.edrGroup.position.set(p.x, p.y - 2.8, p.z);
+              this.edrGroup.quaternion.copy(this.camera.quaternion);
+            }
           }
           moverPos = p.clone().add(new THREE.Vector3(0, 4.5, 0));
           moverText = '⚖️ Judicial Order';
@@ -5448,11 +5432,12 @@ class PushnotOrbit {
           moverText = '🇨🇭 Proton AG';
           moverCls = 'cyan';
 
-          // Step 3 (Swiss Proton server receives order): Play laughing video in 3D facing camera, standing free above server!
+          // Step 3 (Swiss Proton server receives order): Play laughing video sitting directly on top of Proton server!
           if (this.swissVideoMesh) {
             this.swissVideoMesh.visible = true;
-            this.swissVideoMesh.position.set(L.proton.x + 2.5, 31.0, L.proton.z + 4.5);
-            this.swissVideoMesh.lookAt(this.camera.position);
+            this.swissVideoMesh.position.set(-58.85, 22.8, -58.85);
+            // Face the user/camera upright from any viewpoint
+            this.swissVideoMesh.lookAt(this.camera.position.x, 22.8 + 3.1, this.camera.position.z);
           }
           if (this.swissVideoEl && this.swissVideoEl.paused) {
             this.swissVideoEl.play().catch(() => {});
@@ -5470,6 +5455,11 @@ class PushnotOrbit {
           const strikeOsc = Math.sin(u * Math.PI * 6) * 0.18;
           this.judicialGavel.rotateX(-0.55 + strikeOsc);
           this.judicialGavel.scale.setScalar(1.0);
+        }
+        if (this.edrGroup) {
+          this.edrGroup.visible = true;
+          this.edrGroup.position.set(p.x, p.y - 2.8, p.z);
+          this.edrGroup.quaternion.copy(this.camera.quaternion);
         }
         moverPos = p.clone().add(new THREE.Vector3(0, 4.5, 0));
         moverText = '⚖️ Judicial Order → App Servers';
@@ -6059,7 +6049,8 @@ class PushnotOrbit {
       }
 
       // Check for active node transit movement: automatically frame origin, destination, and transit arc!
-      const transit = this.getActiveTransit(this.mode, this.t);
+      // In LEO mode, bypass transit camera hijacking so the camera stays calm and stable per click without whiplash
+      const transit = this.mode === 'leo' ? null : this.getActiveTransit(this.mode, this.t);
       if (transit) {
         const transitRig = this.computeTransitRig(transit.origin, transit.dest, transit.arc, this.mode === 'leo');
         if (transitRig) {
@@ -6071,11 +6062,14 @@ class PushnotOrbit {
       }
 
       if (this.mode === 'leo') {
-        targetY = Math.max(50.0, targetY);
-        targetLook.y = Math.max(40.0, targetLook.y);
+        // Truly locked-in isometric camera: ZERO camera spin or rotation across steps and playback!
+        targetTheta = 0.18;
+        targetRadius = 110.0;
+        targetY = 64.0;
+        targetLook = new THREE.Vector3(0.0, 42.0, 4.0);
       }
 
-      const smoothTime = this.playing ? 0.35 : 0.60;
+      const smoothTime = this.playing ? 0.60 : 0.85;
       this.cameraRig.stepToCylindrical(
         targetTheta,
         targetRadius,
